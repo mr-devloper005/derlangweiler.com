@@ -1,10 +1,11 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, ArrowUpRight, Bookmark, Building2, Camera, CheckCircle2, Download, ExternalLink, FileText, Globe2, Mail, MapPin, Phone, Star, Tag, UserRound } from 'lucide-react'
+import { ArrowLeft, ArrowUpRight, Building2, Camera, CheckCircle2, Download, ExternalLink, FileText, Globe2, Mail, MapPin, Phone, Star, Tag, UserRound } from 'lucide-react'
 import { buildPostMetadata, buildTaskMetadata } from '@/lib/seo'
 import { fetchArticleComments, fetchTaskPostBySlug, fetchTaskPosts } from '@/lib/task-data'
 import { getTaskConfig, SITE_CONFIG, type TaskKey } from '@/lib/site-config'
 import type { SitePost } from '@/lib/site-connector'
+import { Ads, getSlotSizes } from '@/lib/ads'
 import { EditableSiteShell } from '@/editable/shell/EditableSiteShell'
 import { EditableArticleComments } from '@/editable/components/EditableArticleComments'
 import { getTaskTheme, taskThemeStyle } from '@/editable/theme/task-themes'
@@ -112,6 +113,8 @@ const mapSrcFor = (post: SitePost) => {
   if (address) return `https://maps.google.com/maps?q=${encodeURIComponent(address)}&z=13&output=embed`
   return ''
 }
+const pickRandom = (sizes: string[]) => sizes[Math.floor(Math.random() * sizes.length)]
+const cleanDomain = (value: string) => value.replace(/^https?:\/\//i, '').replace(/^www\./i, '').replace(/\/.*$/, '')
 
 export function TaskDetailView({ task, post, related, comments = [] }: { task: TaskKey; post: SitePost; related: SitePost[]; comments?: Array<{ id: string; name: string; comment: string; createdAt: string }> }) {
   return (
@@ -322,21 +325,87 @@ function ImageDetail({ post, related }: { post: SitePost; related: SitePost[] })
 // ----- Bookmark: a single curated resource -----
 function BookmarkDetail({ post, related }: { post: SitePost; related: SitePost[] }) {
   const website = getField(post, ['website', 'url', 'link'])
+  const category = categoryOf(post, 'Collection')
+  const domain = website ? cleanDomain(website) : SITE_CONFIG.name
+  const tags = post.tags?.slice(0, 8) || []
   return (
     <>
-      <article className="mx-auto max-w-3xl px-6 py-14 sm:py-20">
-        <BackLink task="sbm" />
-        <div className="mt-10 flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--tk-accent-soft)] text-[var(--tk-accent)]"><Bookmark className="h-7 w-7" /></div>
-        <div className="mt-6"><Kicker task="sbm">Saved resource</Kicker></div>
-        <h1 className="editable-display mt-4 text-4xl font-semibold leading-[1.05] tracking-[-0.03em] sm:text-5xl">{post.title}</h1>
-        {leadText(post) ? <p className="mt-6 text-lg leading-8 text-[var(--tk-muted)]">{leadText(post)}</p> : null}
-        {website ? (
-          <Link href={website} target="_blank" rel="noreferrer" className="mt-8 inline-flex items-center gap-2 rounded-full bg-[var(--tk-accent)] px-5 py-3 text-sm font-semibold text-[var(--tk-on-accent)] transition hover:opacity-90">
-            Open resource <ExternalLink className="h-4 w-4" />
-          </Link>
-        ) : null}
-        <BodyContent post={post} />
-      </article>
+      <section className="bg-[var(--tk-raised)]">
+        <div className="mx-auto max-w-[var(--editable-container)] px-6 py-10 lg:px-8">
+          <div className="grid gap-3 rounded-[var(--editable-radius-lg)] border border-[var(--tk-line)] bg-white p-3 shadow-[0_30px_90px_rgba(23,26,32,0.08)] sm:grid-cols-3">
+            {[
+              ['Collection', category],
+              ['Source', domain],
+              ['Status', 'Verified'],
+            ].map(([label, value]) => (
+              <div key={label} className="rounded-2xl bg-[var(--tk-raised)] px-5 py-4">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[var(--tk-muted)]">{label}</p>
+                <p className="mt-2 truncate text-sm font-semibold">{value}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section className="mx-auto max-w-[var(--editable-container)] px-6 py-12 sm:py-16 lg:px-8">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(320px,0.75fr)]">
+          <article className="overflow-hidden rounded-[var(--editable-radius-lg)] border border-[var(--tk-line)] bg-[var(--tk-text)] text-white">
+            <div className="border-b border-white/10 p-6 sm:p-8">
+              <div className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] text-white/62">
+                <Globe2 className="h-4 w-4 text-[var(--tk-accent-soft)]" /> {domain}
+              </div>
+              <h1 className="editable-display mt-8 text-balance text-[clamp(3rem,7vw,7rem)] font-semibold leading-[0.9]">{post.title}</h1>
+            </div>
+            <div className="grid gap-6 p-6 sm:p-8 xl:grid-cols-[0.85fr_1.15fr]">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-white/42">Action</p>
+                {website ? (
+                  <Link href={website} target="_blank" rel="noreferrer" className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full bg-[var(--tk-accent-soft)] px-6 py-3 text-sm font-semibold text-[var(--tk-on-accent)] transition hover:-translate-y-0.5 hover:bg-white">
+                    Visit resource <ExternalLink className="h-4 w-4" />
+                  </Link>
+                ) : (
+                  <p className="mt-4 rounded-2xl border border-white/10 p-4 text-sm leading-7 text-white/58">No external source URL is attached yet.</p>
+                )}
+              </div>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-white/42">Overview</p>
+                {leadText(post) ? <p className="mt-4 text-lg leading-8 text-white/72">{leadText(post)}</p> : <p className="mt-4 text-lg leading-8 text-white/62">This resource is saved in the collection for quick review and source-aware discovery.</p>}
+              </div>
+            </div>
+          </article>
+
+          <aside className="grid gap-6">
+            <div className="rounded-[var(--editable-radius-lg)] border border-[var(--tk-line)] bg-white p-6">
+              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--tk-muted)]">Source checklist</p>
+              <div className="mt-5 grid gap-4 text-sm text-[var(--tk-muted)]">
+                <p className="flex gap-3"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--tk-accent)]" /> Domain shown before opening</p>
+                <p className="flex gap-3"><Tag className="mt-0.5 h-4 w-4 shrink-0 text-[var(--tk-accent)]" /> Filed under {category}</p>
+                <p className="flex gap-3"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--tk-accent)]" /> Indexed by {SITE_CONFIG.name}</p>
+              </div>
+            </div>
+            <Ads slot="sidebar" size={pickRandom(getSlotSizes('sidebar'))} showLabel />
+          </aside>
+        </div>
+      </section>
+
+      <section className="mx-auto grid max-w-[var(--editable-container)] gap-6 px-6 pb-14 sm:pb-20 lg:grid-cols-[0.72fr_1.28fr] lg:px-8">
+        <div className="rounded-[var(--editable-radius-lg)] border border-[var(--tk-line)] bg-[var(--tk-accent-soft)] p-6">
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--tk-muted)]">Tags</p>
+          {tags.length ? (
+            <div className="mt-5 flex flex-wrap gap-2">
+              {tags.map((tag) => <span key={tag} className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-[var(--tk-on-accent)]">{tag}</span>)}
+            </div>
+          ) : (
+            <p className="mt-5 text-sm leading-7 text-[var(--tk-muted)]">No tags have been attached to this resource yet.</p>
+          )}
+        </div>
+        <article className="rounded-[var(--editable-radius-lg)] border border-[var(--tk-line)] bg-white p-6 sm:p-8">
+          <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[var(--tk-muted)]">Collection notes</p>
+          <h2 className="editable-display mt-4 text-4xl font-semibold leading-none sm:text-5xl">Saved context</h2>
+          <BodyContent post={post} />
+        </article>
+      </section>
+
       <RelatedStrip task="sbm" related={related} />
     </>
   )
@@ -383,37 +452,48 @@ function PdfDetail({ post, related }: { post: SitePost; related: SitePost[] }) {
   )
 }
 
-// ----- Profile: identity-first with a sticky portrait -----
-function ProfileDetail({ post, related }: { post: SitePost; related: SitePost[] }) {
+// ----- Identity: direct URL detail with a sticky info rail -----
+function ProfileDetail({ post }: { post: SitePost; related: SitePost[] }) {
   const images = getImages(post)
   const role = getField(post, ['role', 'designation', 'company', 'location'])
   const website = getField(post, ['website', 'url'])
   const email = getField(post, ['email'])
+  const initials = post.title.split(/\s+/).map((part) => part[0]).join('').slice(0, 2).toUpperCase()
   return (
-    <>
-      <section className="mx-auto max-w-[var(--editable-container)] px-6 py-14 sm:py-20 lg:px-8">
-        <BackLink task="profile" />
-        <div className="mt-8 grid gap-10 lg:grid-cols-[360px_minmax(0,1fr)]">
-          <aside className="lg:sticky lg:top-24 lg:self-start">
-            <div className="rounded-[var(--tk-radius)] border border-[var(--tk-line)] bg-[var(--tk-surface)] p-8 text-center shadow-[0_22px_60px_rgba(15,23,42,0.08)]">
-              <div className="mx-auto flex h-32 w-32 items-center justify-center overflow-hidden rounded-full border border-[var(--tk-line)] bg-[var(--tk-raised)]">
-                {images[0] ? <img src={images[0]} alt="" className="h-full w-full object-cover" /> : <UserRound className="h-14 w-14 text-[var(--tk-muted)]" />}
+    <section className="mx-auto max-w-[var(--editable-container)] px-6 py-14 sm:py-20 lg:px-8">
+      <div className="overflow-hidden rounded-[var(--editable-radius-lg)] border border-[var(--tk-line)] bg-[var(--tk-surface)]">
+        <div className="h-44 bg-[radial-gradient(circle_at_20%_20%,var(--tk-glow),transparent_34%),linear-gradient(135deg,#171a20,#2b303b)]" />
+        <div className="grid gap-10 px-6 pb-10 lg:grid-cols-[minmax(0,1fr)_340px] lg:px-10">
+          <article className="-mt-16 min-w-0">
+            <div className="flex h-32 w-32 items-center justify-center overflow-hidden rounded-full border-4 border-white bg-[var(--tk-accent-soft)] text-4xl font-semibold text-[var(--tk-on-accent)] shadow-[0_20px_50px_rgba(23,26,32,0.16)]">
+              {images[0] ? <img src={images[0]} alt="" className="h-full w-full object-cover" /> : initials || <UserRound className="h-12 w-12" />}
+            </div>
+            <p className="mt-8 text-xs font-semibold uppercase tracking-[0.24em] text-[var(--tk-muted)]">Identity record</p>
+            <h1 className="editable-display mt-3 text-5xl font-semibold leading-none">{post.title}</h1>
+            {role ? <p className="mt-4 text-base font-semibold text-[var(--tk-accent)]">{role}</p> : null}
+            {leadText(post) ? <p className="mt-6 max-w-3xl text-lg leading-8 text-[var(--tk-muted)]">{leadText(post)}</p> : null}
+            <div className="mt-8 grid gap-3 sm:grid-cols-2">
+              {email ? <a href={`mailto:${email}`} className="rounded-2xl border border-[var(--tk-line)] p-4 text-sm font-semibold transition hover:border-[var(--tk-accent)]"><Mail className="mb-3 h-4 w-4 text-[var(--tk-accent)]" /> {email}</a> : null}
+              {website ? <Link href={website} target="_blank" rel="noreferrer" className="rounded-2xl border border-[var(--tk-line)] p-4 text-sm font-semibold transition hover:border-[var(--tk-accent)]"><ExternalLink className="mb-3 h-4 w-4 text-[var(--tk-accent)]" /> {cleanDomain(website)}</Link> : null}
+            </div>
+            <Divider />
+            <h2 className="editable-display text-3xl font-semibold">Their content</h2>
+            <BodyContent post={post} />
+            <ImageStrip images={images.slice(1)} label="Identity media" />
+          </article>
+          <aside className="space-y-4 pt-8 lg:sticky lg:top-24 lg:self-start">
+            <div className="rounded-[var(--tk-radius)] border border-[var(--tk-line)] bg-[var(--tk-raised)] p-6">
+              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--tk-muted)]">Identity info</p>
+              <div className="mt-5 grid gap-3 text-sm text-[var(--tk-muted)]">
+                <p className="inline-flex items-center gap-2"><UserRound className="h-4 w-4 text-[var(--tk-accent)]" /> {role || 'Contributor'}</p>
+                {website ? <p className="inline-flex items-center gap-2"><Globe2 className="h-4 w-4 text-[var(--tk-accent)]" /> {cleanDomain(website)}</p> : null}
+                {email ? <p className="inline-flex items-center gap-2"><Mail className="h-4 w-4 text-[var(--tk-accent)]" /> Contact available</p> : null}
               </div>
-              <h1 className="editable-display mt-6 text-2xl font-semibold tracking-[-0.02em]">{post.title}</h1>
-              {role ? <p className="mt-2 text-xs font-medium uppercase tracking-[0.16em] text-[var(--tk-accent)]">{role}</p> : null}
-              <DetailMeta post={post} center />
-              <ContactAction website={website} email={email} bare />
             </div>
           </aside>
-          <article className="min-w-0">
-            <Kicker task="profile">Profile</Kicker>
-            <BodyContent post={post} />
-            <ImageStrip images={images.slice(1)} label="Gallery" />
-          </article>
         </div>
-      </section>
-      <RelatedStrip task="profile" related={related} />
-    </>
+      </div>
+    </section>
   )
 }
 
@@ -494,7 +574,7 @@ function BadgeLine({ label, value }: { label: string; value: string }) {
   )
 }
 
-function RelatedPanel({ task, post, related }: { task: TaskKey; post: SitePost; related: SitePost[] }) {
+function RelatedPanel({ task, related }: { task: TaskKey; post: SitePost; related: SitePost[] }) {
   const taskConfig = getTaskConfig(task)
   return (
     <div className="space-y-6">
@@ -523,11 +603,12 @@ function RelatedPanel({ task, post, related }: { task: TaskKey; post: SitePost; 
 function RelatedStrip({ task, related }: { task: TaskKey; related: SitePost[] }) {
   if (!related.length) return null
   const taskConfig = getTaskConfig(task)
+  const title = task === 'sbm' ? 'More from this collection' : `More ${(taskConfig?.label || 'posts').toLowerCase()}`
   return (
     <section className="border-t border-[var(--tk-line)]">
       <div className="mx-auto max-w-[var(--editable-container)] px-6 py-14 sm:py-16 lg:px-8">
         <div className="flex items-center justify-between">
-          <h2 className="editable-display text-2xl font-semibold tracking-[-0.02em]">More {(taskConfig?.label || 'posts').toLowerCase()}</h2>
+          <h2 className="editable-display text-2xl font-semibold tracking-[-0.02em]">{title}</h2>
           <Link href={taskConfig?.route || '/'} className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--tk-accent)]">View all <ArrowUpRight className="h-4 w-4" /></Link>
         </div>
         <div className="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
